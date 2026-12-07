@@ -19,5 +19,5 @@ def test_locked_ws_is_patched():
 
 def test_declared_ws_range_excludes_vulnerable_versions():
     declared = json.loads((BACKEND / "package.json").read_text())["dependencies"]["ws"]
-    assert declared.startswith("^8."), f"unexpected ws range {declared}"
+    assert re.fullmatch(r"\^8\.\d+\.\d+", declared), f"ws range {declared} must be a single caret range"
     assert _version_tuple(declared.lstrip("^")) >= WS_MIN_FIXED, f"ws range {declared} allows vulnerable versions"
