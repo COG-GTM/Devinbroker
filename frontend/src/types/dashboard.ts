@@ -56,7 +56,7 @@ export interface TrackedFlight extends FlightBase {
   alert_color?: string;
   alert_wiki?: string;
   alert_type?: string;
-  alert_tags?: string[];
+  alert_tags?: string;
   alert_link?: string;
   tracked_name?: string;
   operator?: string;
@@ -266,6 +266,10 @@ export interface NewsArticle {
   region?: string;
   coords?: [number, number];
   machine_assessment?: string;
+  published?: string;
+  cluster_count?: number;
+  articles?: NewsArticle[];
+  alertKey?: string;
 }
 
 // ─── UKRAINE FRONTLINE ──────────────────────────────────────────────────────
@@ -382,14 +386,51 @@ export interface FlightRoute {
 
 // ─── REGION DOSSIER ─────────────────────────────────────────────────────────
 
+export interface RegionDossierCountry {
+  name?: string;
+  official_name?: string;
+  leader?: string;
+  government_type?: string;
+  population?: number;
+  capital?: string;
+  languages?: string[];
+  currencies?: string[];
+  region?: string;
+  subregion?: string;
+  area_km2?: number;
+  flag_emoji?: string;
+}
+
+export interface RegionDossierLocal {
+  name?: string;
+  state?: string;
+  description?: string;
+  summary?: string;
+  thumbnail?: string;
+}
+
+export interface Sentinel2Scene {
+  found: boolean;
+  message?: string;
+  error?: string;
+  datetime?: string | null;
+  cloud_cover?: number | null;
+  thumbnail_url?: string | null;
+  fullres_url?: string | null;
+  platform?: string;
+}
+
 export interface RegionDossier {
   lat: number;
   lng: number;
   admin_regions?: string[];
   populated_places?: string[];
-  // Dynamic properties from backend (sentinel2, weather, etc.)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  [key: string]: any;
+  country?: RegionDossierCountry | null;
+  local?: RegionDossierLocal | null;
+  sentinel2?: Sentinel2Scene | null;
+  error?: string;
+  // Other dynamic properties from backend
+  [key: string]: unknown;
 }
 
 // ─── FRESHNESS METADATA ─────────────────────────────────────────────────────

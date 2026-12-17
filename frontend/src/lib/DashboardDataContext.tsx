@@ -1,12 +1,12 @@
 "use client";
 
 import React, { createContext, useContext } from "react";
-import type { DashboardData } from "@/types/dashboard";
+import type { DashboardData, SelectedEntity } from "@/types/dashboard";
 
 interface DashboardDataContextValue {
     data: DashboardData;
-    selectedEntity: { id: string | number; type: string; extra?: any } | null;
-    setSelectedEntity: (entity: { id: string | number; type: string; extra?: any } | null) => void;
+    selectedEntity: SelectedEntity | null;
+    setSelectedEntity: (entity: SelectedEntity | null) => void;
 }
 
 const DashboardDataContext = createContext<DashboardDataContextValue | null>(null);

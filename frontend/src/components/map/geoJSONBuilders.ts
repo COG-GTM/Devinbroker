@@ -2,12 +2,13 @@
 // Extracted from MaplibreViewer to reduce component size and enable unit testing.
 // Each function takes data arrays + optional helpers and returns a GeoJSON FeatureCollection or null.
 
-import type { Earthquake, GPSJammingZone, FireHotspot, InternetOutage, DataCenter, MilitaryBase, PowerPlant, GDELTIncident, LiveUAmapIncident, CCTVCamera, KiwiSDR, FrontlineGeoJSON, UAV, Satellite, Ship, ActiveLayers } from "@/types/dashboard";
+import type { Earthquake, GPSJammingZone, FireHotspot, InternetOutage, DataCenter, MilitaryBase, PowerPlant, GDELTIncident, LiveUAmapIncident, CCTVCamera, KiwiSDR, FrontlineGeoJSON, UAV, Satellite, Ship, ActiveLayers, FlightBase } from "@/types/dashboard";
 import { classifyAircraft } from "@/utils/aircraftClassification";
 import { MISSION_COLORS, MISSION_ICON_MAP } from "@/components/map/icons/SatelliteIcons";
 
 type FC = GeoJSON.FeatureCollection | null;
 type InViewFilter = (lat: number, lng: number) => boolean;
+type LayerFlight = FlightBase & { true_track?: number; military_type?: string };
 
 // ─── Earthquakes ────────────────────────────────────────────────────────────
 
@@ -314,10 +315,10 @@ export interface FlightLayerConfig {
 }
 
 export function buildFlightLayerGeoJSON(
-    flights: any[] | undefined,
+    flights: LayerFlight[] | undefined,
     config: FlightLayerConfig,
     helpers: {
-        interpFlight: (f: any) => [number, number];
+        interpFlight: (f: LayerFlight) => [number, number];
         inView: InViewFilter;
         trackedIcaoSet: Set<string>;
     }
@@ -327,7 +328,7 @@ export function buildFlightLayerGeoJSON(
     const { interpFlight, inView, trackedIcaoSet } = helpers;
     return {
         type: 'FeatureCollection',
-        features: flights.map((f: any, i: number) => {
+        features: flights.map((f, i) => {
             if (f.lat == null || f.lng == null) return null;
             if (!inView(f.lat, f.lng)) return null;
             if (f.icao24 && trackedIcaoSet.has(f.icao24.toLowerCase())) return null;
@@ -370,7 +371,7 @@ export function buildUavGeoJSON(uavs?: UAV[], inView?: InViewFilter): FC {
             return {
                 type: 'Feature' as const,
                 properties: {
-                    id: (uav as any).id || `uav-${i}`,
+                    id: (uav as UAV & { id?: string }).id || `uav-${i}`,
                     type: 'uav',
                     callsign: uav.callsign,
                     rotation: uav.heading || 0,

@@ -61,7 +61,7 @@ const POTUS_ICAOS: Record<string, { label: string; type: string }> = {
     'AE5E77': { label: 'Marine One (VH-92A)', type: 'M1' },
     'AE5E79': { label: 'Marine One (VH-92A)', type: 'M1' },
 };
-import type { DashboardData, ActiveLayers, SelectedEntity, KiwiSDR } from "@/types/dashboard";
+import type { DashboardData, ActiveLayers, SelectedEntity, KiwiSDR, TrackedFlight } from "@/types/dashboard";
 
 const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({ data, activeLayers, setActiveLayers, onSettingsClick, onLegendClick, gibsDate, setGibsDate, gibsOpacity, setGibsOpacity, onEntityClick, onFlyTo, trackedSdr, setTrackedSdr }: { data: DashboardData; activeLayers: ActiveLayers; setActiveLayers: React.Dispatch<React.SetStateAction<ActiveLayers>>; onSettingsClick?: () => void; onLegendClick?: () => void; gibsDate?: string; setGibsDate?: (d: string) => void; gibsOpacity?: number; setGibsOpacity?: (o: number) => void; onEntityClick?: (entity: SelectedEntity) => void; onFlyTo?: (lat: number, lng: number) => void; trackedSdr?: KiwiSDR | null; setTrackedSdr?: (sdr: KiwiSDR | null) => void }) {
     const [isMinimized, setIsMinimized] = useState(false);
@@ -114,7 +114,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({ data, active
     const potusFlights = useMemo(() => {
         const tracked = data?.tracked_flights;
         if (!tracked) return [];
-        const results: { index: number; flight: any; meta: { label: string; type: string } }[] = [];
+        const results: { index: number; flight: TrackedFlight & { alt_baro?: number; gs?: number; speed?: number }; meta: { label: string; type: string } }[] = [];
         for (let i = 0; i < tracked.length; i++) {
             const f = tracked[i];
             const icao = (f.icao24 || '').toUpperCase();
@@ -222,9 +222,9 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({ data, active
                             onClick={(e) => {
                                 e.stopPropagation();
                                 const allOn = Object.entries(activeLayers).filter(([k]) => k !== 'gibs_imagery').every(([, v]) => v);
-                                setActiveLayers((prev: any) => {
-                                    const next: any = {};
-                                    for (const k of Object.keys(prev)) {
+                                setActiveLayers((prev: ActiveLayers) => {
+                                    const next = {} as ActiveLayers;
+                                    for (const k of Object.keys(prev) as (keyof ActiveLayers)[]) {
                                         next[k] = k === 'gibs_imagery' ? false : !allOn;
                                     }
                                     return next;
@@ -363,7 +363,7 @@ const WorldviewLeftPanel = React.memo(function WorldviewLeftPanel({ data, active
                                         <div key={idx} className="flex flex-col">
                                             <div
                                                 className="flex items-start justify-between group cursor-pointer"
-                                                onClick={() => setActiveLayers((prev: any) => ({ ...prev, [layer.id]: !active }))}
+                                                onClick={() => setActiveLayers((prev: ActiveLayers) => ({ ...prev, [layer.id]: !active }))}
                                             >
                                                 <div className="flex gap-3">
                                                     <div className={`mt-1 ${active ? 'text-cyan-400' : 'text-gray-600 group-hover:text-gray-400'} transition-colors`}>

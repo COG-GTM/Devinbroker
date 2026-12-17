@@ -6,9 +6,10 @@ import { ChevronUp, Filter, Plane, Shield, Star, Ship, SlidersHorizontal } from 
 import AdvancedFilterModal from './AdvancedFilterModal';
 import { airlineNames } from '../lib/airlineCodes';
 import { trackedCategories, trackedOperators } from '../lib/trackedData';
+import type { DashboardData } from '@/types/dashboard';
 
 interface FilterPanelProps {
-    data: any;
+    data: DashboardData;
     activeFilters: Record<string, string[]>;
     setActiveFilters: (filters: Record<string, string[]>) => void;
 }

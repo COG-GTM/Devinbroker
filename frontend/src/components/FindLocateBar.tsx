@@ -4,9 +4,10 @@ import { useState, useMemo, useRef, useEffect } from "react";
 import { Search, Crosshair, Plane, Shield, Star, Ship, X, Database } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { trackedOperators } from '../lib/trackedData';
+import type { DashboardData } from '@/types/dashboard';
 
 interface FindLocateBarProps {
-    data: any;
+    data: DashboardData;
     onLocate: (lat: number, lng: number, entityId: string, entityType: string) => void;
     onFilter?: (filterType: string, filterValue: string) => void;
 }
@@ -20,6 +21,7 @@ interface SearchResult {
     lat: number;
     lng: number;
     entityType: string;
+    _extra?: string;
 }
 
 export default function FindLocateBar({ data, onLocate, onFilter }: FindLocateBarProps) {
@@ -106,7 +108,7 @@ export default function FindLocateBar({ data, onLocate, onFilter }: FindLocateBa
                 lng: f.lng,
                 entityType: "tracked_flight",
                 _extra: extras,
-            } as any);
+            });
         }
 
         // Ships
@@ -146,7 +148,7 @@ export default function FindLocateBar({ data, onLocate, onFilter }: FindLocateBa
         const q = query.toLowerCase();
         return allEntities
             .filter(e => {
-                const searchable = `${e.label} ${e.sublabel} ${e.id} ${(e as any)._extra || ''}`.toLowerCase();
+                const searchable = `${e.label} ${e.sublabel} ${e.id} ${e._extra || ''}`.toLowerCase();
                 return searchable.includes(q);
             })
             .slice(0, 12);

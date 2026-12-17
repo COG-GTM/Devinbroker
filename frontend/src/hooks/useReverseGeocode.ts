@@ -56,8 +56,8 @@ export function useReverseGeocode() {
           setLocationLabel(label);
           lastGeocodedPos.current = coords;
         }
-      } catch (e: any) {
-        if (e.name !== 'AbortError') { /* Silently fail - keep last label */ }
+      } catch (e: unknown) {
+        if ((e as Error).name !== 'AbortError') { /* Silently fail - keep last label */ }
       }
     }, GEOCODE_THROTTLE_MS);
   }, []);
