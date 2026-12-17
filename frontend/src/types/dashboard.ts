@@ -253,6 +253,15 @@ export interface MilitaryBase {
 
 // ─── NEWS / GLOBAL INCIDENTS ────────────────────────────────────────────────
 
+export interface NewsSourceArticle {
+  title: string;
+  link: string;
+  published: string;
+  source: string;
+  risk_score: number;
+  coords: [number, number] | null;
+}
+
 export interface NewsArticle {
   id: number | string;
   title: string;
@@ -268,7 +277,7 @@ export interface NewsArticle {
   machine_assessment?: string;
   published?: string;
   cluster_count?: number;
-  articles?: NewsArticle[];
+  articles?: NewsSourceArticle[];
   alertKey?: string;
 }
 
