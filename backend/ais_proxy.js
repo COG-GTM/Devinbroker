@@ -42,7 +42,9 @@ rl.on('line', (line) => {
             currentBboxes = cmd.bboxes;
             if (activeWs) sendSub(activeWs); // Resend subscription (swap and replace)
         }
-    } catch (e) {}
+    } catch (e) {
+        // Ignore malformed stdin lines; the orchestrator only sends JSON commands
+    }
 });
 
 function connect() {
@@ -57,7 +59,9 @@ function connect() {
         try {
             const parsed = JSON.parse(data);
             console.log(JSON.stringify(parsed));
-        } catch (e) {}
+        } catch (e) {
+            // Drop non-JSON frames from the AIS stream; stdout must carry valid JSON only
+        }
     });
 
     ws.on('error', (err) => {
