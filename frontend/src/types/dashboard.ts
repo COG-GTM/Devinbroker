@@ -23,7 +23,7 @@ export interface FlightBase {
   dest_loc?: [number, number] | null;
   origin_name?: string;
   dest_name?: string;
-  trail?: Array<{ lat: number; lng: number; alt?: number; ts?: number }>;
+  trail?: Array<[lat: number, lng: number, alt: number, ts: number]>;
   holding?: boolean;
 }
 

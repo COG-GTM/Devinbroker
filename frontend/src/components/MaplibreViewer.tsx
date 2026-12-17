@@ -503,7 +503,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         if (!entity || !entity.trail || entity.trail.length < 2) return null;
         if (entity.origin_name && entity.origin_name !== 'UNKNOWN') return null;
 
-        const coords = entity.trail.map((p: number[] | { lat: number; lng: number }) => Array.isArray(p) ? [p[1], p[0]] : [p.lng, p.lat]);
+        const coords = entity.trail.map((p) => [p[1], p[0]]);
         if (entity.lat != null && entity.lng != null) {
             coords.push([entity.lng, entity.lat]);
         }
