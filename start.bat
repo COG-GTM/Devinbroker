@@ -10,7 +10,7 @@ echo.
 where python >nul 2>&1
 if %errorlevel% neq 0 (
     echo [!] ERROR: Python is not installed or not in PATH.
-    echo [!] Install Python 3.10-3.12 from https://python.org
+    echo [!] Install Python 3.11-3.12 from https://python.org
     echo [!] IMPORTANT: Check "Add to PATH" during install.
     echo.
     pause
@@ -21,9 +21,15 @@ if %errorlevel% neq 0 (
 for /f "tokens=2 delims= " %%v in ('python --version 2^>^&1') do set PYVER=%%v
 echo [*] Found Python %PYVER%
 for /f "tokens=1,2 delims=." %%a in ("%PYVER%") do (
+    if %%b LSS 11 (
+        echo [!] ERROR: Python %PYVER% detected. Python 3.11 or 3.12 is required.
+        echo.
+        pause
+        exit /b 1
+    )
     if %%b GEQ 13 (
         echo [!] WARNING: Python %PYVER% detected. Some packages may fail to build.
-        echo [!] Recommended: Python 3.10, 3.11, or 3.12.
+        echo [!] Recommended: Python 3.11 or 3.12.
         echo.
     )
 )
@@ -32,7 +38,7 @@ for /f "tokens=1,2 delims=." %%a in ("%PYVER%") do (
 where npm >nul 2>&1
 if %errorlevel% neq 0 (
     echo [!] ERROR: Node.js/npm is not installed or not in PATH.
-    echo [!] Install Node.js 18+ from https://nodejs.org
+    echo [!] Install Node.js 22+ from https://nodejs.org
     echo.
     pause
     exit /b 1
@@ -59,7 +65,7 @@ if %errorlevel% neq 0 (
     echo.
     echo [!] ERROR: pip install failed. See errors above.
     echo [!] If you see Rust/cargo errors, your Python version may be too new.
-    echo [!] Recommended: Python 3.10, 3.11, or 3.12.
+    echo [!] Recommended: Python 3.11 or 3.12.
     echo.
     pause
     exit /b 1
