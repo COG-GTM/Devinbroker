@@ -50,7 +50,7 @@ class OpenSkyClient:
                 logger.info("OpenSky OAuth2 token refreshed.")
                 return self.token
             else:
-                logger.error(f"OpenSky Auth Failed: {r.status_code} {r.text}")
+                logger.error(f"OpenSky Auth Failed: HTTP {r.status_code}")
         except (requests.RequestException, ConnectionError, TimeoutError, ValueError, KeyError) as e:
             logger.error(f"OpenSky Auth Exception: {e}")
         return None
