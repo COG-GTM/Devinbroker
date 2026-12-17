@@ -10,7 +10,7 @@ pydantic-settings==2.8.1
 playwright==1.50.0
 playwright-stealth==1.0.6
 beautifulsoup4==4.13.3
-cachetools==5.5.2
+cachetools==8.0.5
 slowapi==0.1.9
 cloudscraper==1.2.71
 python-dotenv==1.0.1

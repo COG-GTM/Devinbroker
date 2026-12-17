@@ -10,7 +10,7 @@ echo ""
 
 # Check for Node.js
 if ! command -v npm &> /dev/null; then
-    echo "[!] ERROR: npm is not installed. Please install Node.js 18+ (https://nodejs.org/)"
+    echo "[!] ERROR: npm is not installed. Please install Node.js 22+ (https://nodejs.org/)"
     exit 1
 fi
 echo "[*] Found Node.js $(node --version)"
@@ -23,16 +23,20 @@ elif command -v python &> /dev/null; then
     PYTHON_CMD="python"
 else
     echo "[!] ERROR: Python is not installed."
-    echo "[!] Install Python 3.10-3.12 from https://python.org"
+    echo "[!] Install Python 3.11-3.12 from https://python.org"
     exit 1
 fi
 
 PYVER=$($PYTHON_CMD --version 2>&1 | awk '{print $2}')
 echo "[*] Found Python $PYVER"
 PY_MINOR=$(echo "$PYVER" | cut -d. -f2)
+if [ "$PY_MINOR" -lt 11 ] 2>/dev/null; then
+    echo "[!] ERROR: Python $PYVER detected. Python 3.11 or 3.12 is required."
+    exit 1
+fi
 if [ "$PY_MINOR" -ge 13 ] 2>/dev/null; then
     echo "[!] WARNING: Python $PYVER detected. Some packages may fail to build."
-    echo "[!] Recommended: Python 3.10, 3.11, or 3.12."
+    echo "[!] Recommended: Python 3.11 or 3.12."
     echo ""
 fi
 
@@ -58,7 +62,7 @@ if [ $? -ne 0 ]; then
     echo ""
     echo "[!] ERROR: pip install failed. See errors above."
     echo "[!] If you see Rust/cargo errors, your Python version may be too new."
-    echo "[!] Recommended: Python 3.10, 3.11, or 3.12."
+    echo "[!] Recommended: Python 3.11 or 3.12."
     exit 1
 fi
 echo "[*] Backend dependencies OK."
