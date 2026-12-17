@@ -43,10 +43,10 @@ export function useClusterLabels(
             try {
                 const features = map.querySourceFeatures(sourceId);
                 const raw = features
-                    .filter((f: any) => f.properties?.cluster)
-                    .map((f: any) => ({
-                        lng: (f.geometry as any).coordinates[0],
-                        lat: (f.geometry as any).coordinates[1],
+                    .filter((f) => f.properties?.cluster)
+                    .map((f) => ({
+                        lng: (f.geometry as GeoJSON.Point).coordinates[0],
+                        lat: (f.geometry as GeoJSON.Point).coordinates[1],
                         count: f.properties.point_count_abbreviated || f.properties.point_count,
                         id: f.properties.cluster_id,
                     }));

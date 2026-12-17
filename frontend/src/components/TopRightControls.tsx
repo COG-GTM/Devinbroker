@@ -95,16 +95,17 @@ export default function TopRightControls() {
             if (!res.ok) throw new Error(data.message || data.detail || "Update failed");
 
             startRestartPolling();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : "";
             // The update extracts files over the project, which causes the Next.js
             // dev server to hot-reload and drop the proxy connection mid-request.
             // A network error during update likely means it SUCCEEDED and the
             // server is restarting — transition to polling instead of showing failure.
-            const isNetworkDrop = err instanceof TypeError || err.message === "Failed to fetch";
+            const isNetworkDrop = err instanceof TypeError || message === "Failed to fetch";
             if (isNetworkDrop) {
                 startRestartPolling();
             } else {
-                setErrorMessage(err.message || "Unknown error");
+                setErrorMessage(message || "Unknown error");
                 setUpdateStatus("update_error");
             }
         }

@@ -1,16 +1,17 @@
 import { useEffect, useRef } from "react";
 import type { MapRef } from "react-map-gl/maplibre";
+import type { GeoJSONSource } from "maplibre-gl";
 import { EMPTY_FC } from "@/components/map/mapConstants";
 
 // Imperatively push GeoJSON data to a MapLibre source, bypassing React reconciliation.
 // This is critical for high-volume layers (flights, ships, satellites, fires) where
 // React's prop diffing on thousands of coordinate arrays causes memory pressure.
-export function useImperativeSource(map: MapRef | null, sourceId: string, geojson: any, debounceMs = 0) {
+export function useImperativeSource(map: MapRef | null, sourceId: string, geojson: GeoJSON.GeoJSON | null, debounceMs = 0) {
     const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     useEffect(() => {
         if (!map) return;
         const push = () => {
-            const src = map.getSource(sourceId) as any;
+            const src = map.getSource(sourceId) as GeoJSONSource | undefined;
             if (src && typeof src.setData === 'function') {
                 src.setData(geojson || EMPTY_FC);
             }

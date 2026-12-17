@@ -3,6 +3,8 @@
 import { API_BASE } from "@/lib/api";
 import React, { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import Map, { Source, Layer, MapRef, ViewState, Popup, Marker } from "react-map-gl/maplibre";
+import type { MapLayerMouseEvent } from "react-map-gl/maplibre";
+import type { DataDrivenPropertyValueSpecification, Map as MaplibreMap, MapLibreEvent, MapStyleImageMissingEvent, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { computeNightPolygon } from "@/utils/solarTerminator";
 import { interpolatePosition } from "@/utils/positioning";
@@ -43,7 +45,7 @@ import { makeSatSvg, MISSION_COLORS, MISSION_ICON_MAP } from "@/components/map/i
 import { EMPTY_FC } from "@/components/map/mapConstants";
 import { useImperativeSource } from "@/components/map/hooks/useImperativeSource";
 import { ClusterCountLabels, TrackedFlightLabels, CarrierLabels, TrackedYachtLabels, UavLabels, EarthquakeLabels, ThreatMarkers } from "@/components/map/MapMarkers";
-import type { MaplibreViewerProps } from "@/types/dashboard";
+import type { MaplibreViewerProps, FlightBase, KiwiSDR, UAV } from "@/types/dashboard";
 import { INTERP_TICK_MS, ALERT_BOX_WIDTH_PX, ALERT_MAX_OFFSET_PX } from "@/lib/constants";
 import { useInterpolation } from "@/components/map/hooks/useInterpolation";
 import { useClusterLabels } from "@/components/map/hooks/useClusterLabels";
@@ -92,7 +94,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         ]);
         // Write raw (unpadded) bounds for server-side viewport filtering
         if (viewBoundsRef && 'current' in viewBoundsRef) {
-            (viewBoundsRef as React.MutableRefObject<any>).current = {
+            (viewBoundsRef as React.MutableRefObject<{ south: number; west: number; north: number; east: number } | null>).current = {
                 south: b.getSouth(),
                 west: b.getWest(),
                 north: b.getNorth(),
@@ -122,7 +124,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         [mapBounds]
     );
 
-    const [dynamicRoute, setDynamicRoute] = useState<any>(null);
+    const [dynamicRoute, setDynamicRoute] = useState<{ orig_loc?: [number, number]; dest_loc?: [number, number]; origin_name?: string; dest_name?: string } | null>(null);
     const prevCallsign = useRef<string | null>(null);
 
     // Global Incidents popup: dismiss state
@@ -153,11 +155,11 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         let entityLng = 0;
         if (selectedEntity && data) {
             let entity = null;
-            if (selectedEntity.type === 'flight') entity = data?.commercial_flights?.find((f: any) => f.icao24 === selectedEntity.id);
-            else if (selectedEntity.type === 'private_flight') entity = data?.private_flights?.find((f: any) => f.icao24 === selectedEntity.id);
-            else if (selectedEntity.type === 'military_flight') entity = data?.military_flights?.find((f: any) => f.icao24 === selectedEntity.id);
-            else if (selectedEntity.type === 'private_jet') entity = data?.private_jets?.find((f: any) => f.icao24 === selectedEntity.id);
-            else if (selectedEntity.type === 'tracked_flight') entity = data?.tracked_flights?.find((f: any) => f.icao24 === selectedEntity.id);
+            if (selectedEntity.type === 'flight') entity = data?.commercial_flights?.find((f) => f.icao24 === selectedEntity.id);
+            else if (selectedEntity.type === 'private_flight') entity = data?.private_flights?.find((f) => f.icao24 === selectedEntity.id);
+            else if (selectedEntity.type === 'military_flight') entity = data?.military_flights?.find((f) => f.icao24 === selectedEntity.id);
+            else if (selectedEntity.type === 'private_jet') entity = data?.private_jets?.find((f) => f.icao24 === selectedEntity.id);
+            else if (selectedEntity.type === 'tracked_flight') entity = data?.tracked_flights?.find((f) => f.icao24 === selectedEntity.id);
 
             if (entity && entity.callsign) {
                 callsign = entity.callsign;
@@ -231,8 +233,8 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         [activeLayers.military_bases, data?.military_bases]);
 
     // Load Images into the Map Style once loaded
-    const onMapLoad = useCallback((e: any) => {
-        const map = e.target;
+    const onMapLoad = useCallback((e: MapLibreEvent) => {
+        const map = e.target as MaplibreMap;
 
         // Track which images are still loading so we can retry on styleimagemissing
         const pendingImages: Record<string, string> = {};
@@ -251,7 +253,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         };
 
         // Suppress "image not found" warnings — retry when the async load finishes
-        map.on('styleimagemissing', (ev: any) => {
+        map.on('styleimagemissing', (ev: MapStyleImageMissingEvent) => {
             const id = ev.id;
             const url = pendingImages[id];
             if (url) {
@@ -429,7 +431,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         if (!selectedEntity || !data) return null;
 
         // Polymorphic entity lookup — runtime guards ensure correct type access
-        let entity: any = null;
+        let entity: { lat: number; lng: number; origin_loc?: [number, number] | null; dest_loc?: [number, number] | null; origin_name?: string; dest_name?: string } | undefined;
         if (selectedEntity.type === 'flight') entity = data?.commercial_flights?.find((f) => f.icao24 === selectedEntity.id);
         else if (selectedEntity.type === 'private_flight') entity = data?.private_flights?.find((f) => f.icao24 === selectedEntity.id);
         else if (selectedEntity.type === 'military_flight') entity = data?.military_flights?.find((f) => f.icao24 === selectedEntity.id);
@@ -451,7 +453,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
             if (dynamicRoute.dest_name) entity.dest_name = dynamicRoute.dest_name;
         }
 
-        const features = [];
+        const features: GeoJSON.Feature[] = [];
         // Extract IATA codes from "IATA: Airport Name" format
         const originCode = (entity.origin_name || '').split(':')[0]?.trim() || '';
         const destCode = (entity.dest_name || '').split(':')[0]?.trim() || '';
@@ -484,14 +486,14 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         }
 
         if (features.length === 0) return null;
-        return { type: 'FeatureCollection', features };
+        return { type: 'FeatureCollection' as const, features };
     }, [selectedEntity, data, dynamicRoute]);
 
     // Trail history GeoJSON: shows where the SELECTED aircraft has been (only for no-route flights)
     const trailGeoJSON = useMemo(() => {
         if (!selectedEntity || !data) return null;
 
-        let entity: any = null;
+        let entity: FlightBase | undefined;
         if (selectedEntity.type === 'flight') entity = data?.commercial_flights?.find((f) => f.icao24 === selectedEntity.id);
         else if (selectedEntity.type === 'private_flight') entity = data?.private_flights?.find((f) => f.icao24 === selectedEntity.id);
         else if (selectedEntity.type === 'military_flight') entity = data?.military_flights?.find((f) => f.icao24 === selectedEntity.id);
@@ -501,17 +503,17 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
         if (!entity || !entity.trail || entity.trail.length < 2) return null;
         if (entity.origin_name && entity.origin_name !== 'UNKNOWN') return null;
 
-        const coords = entity.trail.map((p: any) => [p[1] ?? p.lng, p[0] ?? p.lat]);
+        const coords = entity.trail.map((p) => Array.isArray(p) ? [p[1], p[0]] : [p.lng, p.lat]);
         if (entity.lat != null && entity.lng != null) {
             coords.push([entity.lng, entity.lat]);
         }
 
         return {
-            type: 'FeatureCollection',
+            type: 'FeatureCollection' as const,
             features: [{
-                type: 'Feature',
+                type: 'Feature' as const,
                 properties: { type: 'trail' },
-                geometry: { type: 'LineString', coordinates: coords }
+                geometry: { type: 'LineString' as const, coordinates: coords }
             }]
         };
     }, [selectedEntity, data]);
@@ -533,7 +535,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
             bizjet: { '#ff1493': 'svgBizjetPink', pink: 'svgBizjetPink', red: 'svgBizjetRed', blue: 'svgBizjetBlue', darkblue: 'svgBizjetDarkBlue', yellow: 'svgBizjetYellow', orange: 'svgBizjetOrange', purple: 'svgBizjetPurple', '#32cd32': 'svgBizjetLime', black: 'svgBizjetBlack', white: 'svgBizjetWhite' },
         };
 
-        const features: any[] = [];
+        const features: GeoJSON.Feature[] = [];
         for (let i = 0; i < data.tracked_flights.length; i++) {
             const f = data.tracked_flights[i];
             if (f.lat == null || f.lng == null) continue;
@@ -554,7 +556,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 geometry: { type: 'Point', coordinates: [lng, lat] }
             });
         }
-        return { type: 'FeatureCollection', features };
+        return { type: 'FeatureCollection' as const, features };
     }, [activeLayers.tracked, data?.tracked_flights, dtSeconds]);
 
     const uavGeoJSON = useMemo(() =>
@@ -615,11 +617,11 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
     useImperativeSource(mapForHook, 'satellites', satellitesGeoJSON);
     useImperativeSource(mapForHook, 'firms-fires', firmsGeoJSON, 2000);
 
-    const handleMouseMove = useCallback((evt: any) => {
+    const handleMouseMove = useCallback((evt: MapLayerMouseEvent) => {
         if (onMouseCoords) onMouseCoords({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
     }, [onMouseCoords]);
 
-    const opacityFilter: any = selectedEntity
+    const opacityFilter: DataDrivenPropertyValueSpecification<number> = selectedEntity
         ? ['case', ['all', ['==', ['get', 'type'], selectedEntity.type], ['==', ['get', 'id'], selectedEntity.id]], 1.0, 0.0]
         : 1.0;
 
@@ -643,7 +645,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                     evt.preventDefault();
                     onRightClick?.({ lat: evt.lngLat.lat, lng: evt.lngLat.lng });
                 }}
-                mapStyle={mapThemeStyle as any}
+                mapStyle={mapThemeStyle as StyleSpecification}
                 mapLib={maplibregl}
                 onLoad={onMapLoad}
                 onIdle={updateBounds}
@@ -746,7 +748,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* NASA FIRMS VIIRS — fire hotspot icons from FIRMS CSV feed */}
                 {/* firms-fires: data pushed imperatively via useImperativeSource */}
-                    <Source id="firms-fires" type="geojson" data={EMPTY_FC as any} cluster={true} clusterRadius={40} clusterMaxZoom={10}>
+                    <Source id="firms-fires" type="geojson" data={EMPTY_FC} cluster={true} clusterRadius={40} clusterMaxZoom={10}>
                         {/* Cluster fire icons — flame shape to differentiate from Global Incidents circles */}
                         <Layer
                             id="firms-clusters"
@@ -791,7 +793,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* SOLAR TERMINATOR — night overlay */}
                 {activeLayers.day_night && nightGeoJSON && (
-                    <Source id="night-overlay" type="geojson" data={nightGeoJSON as any}>
+                    <Source id="night-overlay" type="geojson" data={nightGeoJSON}>
                         <Layer
                             id="night-overlay-layer"
                             type="fill"
@@ -804,7 +806,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 )}
 
                 {/* commercial/private/military flights: data pushed imperatively */}
-                    <Source id="commercial-flights" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="commercial-flights" type="geojson" data={EMPTY_FC}>
                         <Layer
                             id="commercial-flights-layer"
                             type="symbol"
@@ -819,7 +821,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                         />
                     </Source>
 
-                    <Source id="private-flights" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="private-flights" type="geojson" data={EMPTY_FC}>
                         <Layer
                             id="private-flights-layer"
                             type="symbol"
@@ -834,7 +836,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                         />
                     </Source>
 
-                    <Source id="private-jets" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="private-jets" type="geojson" data={EMPTY_FC}>
                         <Layer
                             id="private-jets-layer"
                             type="symbol"
@@ -849,7 +851,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                         />
                     </Source>
 
-                    <Source id="military-flights" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="military-flights" type="geojson" data={EMPTY_FC}>
                         <Layer
                             id="military-flights-layer"
                             type="symbol"
@@ -868,7 +870,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                     <Source
                         id="ships"
                         type="geojson"
-                        data={shipsGeoJSON as any}
+                        data={shipsGeoJSON}
                         cluster={true}
                         clusterMaxZoom={8}
                         clusterRadius={40}
@@ -925,7 +927,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 )}
 
                 {carriersGeoJSON && (
-                    <Source id="carriers" type="geojson" data={carriersGeoJSON as any}>
+                    <Source id="carriers" type="geojson" data={carriersGeoJSON}>
                         <Layer
                             id="carriers-layer"
                             type="symbol"
@@ -943,7 +945,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
 
                 {activeRouteGeoJSON && (
-                    <Source id="active-route" type="geojson" data={activeRouteGeoJSON as any}>
+                    <Source id="active-route" type="geojson" data={activeRouteGeoJSON}>
                         <Layer
                             id="active-route-layer"
                             type="line"
@@ -998,7 +1000,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Flight trail history (where the aircraft has been) */}
                 {trailGeoJSON && (
-                    <Source id="flight-trail" type="geojson" data={trailGeoJSON as any}>
+                    <Source id="flight-trail" type="geojson" data={trailGeoJSON}>
                         <Layer
                             id="flight-trail-layer"
                             type="line"
@@ -1012,7 +1014,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 )}
 
                 {/* tracked-flights & UAVs: data pushed imperatively */}
-                    <Source id="tracked-flights" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="tracked-flights" type="geojson" data={EMPTY_FC}>
                         {/* Gold halo ring — POTUS aircraft only (Air Force One/Two, Marine One) */}
                         <Layer
                             id="tracked-flights-halo"
@@ -1048,7 +1050,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                         />
                     </Source>
 
-                    <Source id="uavs" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="uavs" type="geojson" data={EMPTY_FC}>
                         <Layer
                             id="uav-layer"
                             type="symbol"
@@ -1066,7 +1068,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 {/* UAV range circles removed — real ADS-B data has no fixed orbit */}
 
                 {gdeltGeoJSON && (
-                    <Source id="gdelt" type="geojson" data={gdeltGeoJSON as any}>
+                    <Source id="gdelt" type="geojson" data={gdeltGeoJSON}>
                         <Layer
                             id="gdelt-layer"
                             type="circle"
@@ -1083,7 +1085,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 )}
 
                 {liveuaGeoJSON && (
-                    <Source id="liveuamap" type="geojson" data={liveuaGeoJSON as any}>
+                    <Source id="liveuamap" type="geojson" data={liveuaGeoJSON}>
                         <Layer
                             id="liveuamap-layer"
                             type="symbol"
@@ -1134,7 +1136,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 )}
 
                 {frontlineGeoJSON && (
-                    <Source id="frontlines" type="geojson" data={frontlineGeoJSON as any}>
+                    <Source id="frontlines" type="geojson" data={frontlineGeoJSON}>
                         <Layer
                             id="ukraine-frontline-layer"
                             type="fill"
@@ -1151,7 +1153,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                     <Source
                         id="earthquakes"
                         type="geojson"
-                        data={earthquakesGeoJSON as any}
+                        data={earthquakesGeoJSON}
                         cluster={true}
                         clusterMaxZoom={10}
                         clusterRadius={60}
@@ -1192,7 +1194,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* GPS Jamming Zones — red translucent grid squares */}
                 {jammingGeoJSON && (
-                    <Source id="gps-jamming" type="geojson" data={jammingGeoJSON as any}>
+                    <Source id="gps-jamming" type="geojson" data={jammingGeoJSON}>
                         <Layer
                             id="gps-jamming-fill"
                             type="fill"
@@ -1235,7 +1237,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* CCTV Cameras — clustered green dots */}
                 {cctvGeoJSON && (
-                    <Source id="cctv" type="geojson" data={cctvGeoJSON as any} cluster={true} clusterRadius={50} clusterMaxZoom={14}>
+                    <Source id="cctv" type="geojson" data={cctvGeoJSON} cluster={true} clusterRadius={50} clusterMaxZoom={14}>
                         {/* Cluster circles — green, sized by count */}
                         <Layer
                             id="cctv-clusters"
@@ -1294,7 +1296,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* KiwiSDR Receivers — radio tower icons with pulse rings */}
                 {kiwisdrGeoJSON && (
-                    <Source id="kiwisdr" type="geojson" data={kiwisdrGeoJSON as any} cluster={true} clusterRadius={50} clusterMaxZoom={14}>
+                    <Source id="kiwisdr" type="geojson" data={kiwisdrGeoJSON} cluster={true} clusterRadius={50} clusterMaxZoom={14}>
                         {/* Pulse ring behind clusters */}
                         <Layer
                             id="kiwisdr-cluster-pulse"
@@ -1358,7 +1360,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Internet Outages — region-level grey markers with % and labels */}
                 {internetOutagesGeoJSON && (
-                    <Source id="internet-outages" type="geojson" data={internetOutagesGeoJSON as any}>
+                    <Source id="internet-outages" type="geojson" data={internetOutagesGeoJSON}>
                         {/* Outer ring */}
                         <Layer
                             id="internet-outages-pulse"
@@ -1422,7 +1424,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Data Center positions */}
                 {dataCentersGeoJSON && (
-                    <Source id="datacenters" type="geojson" data={dataCentersGeoJSON as any} cluster={true} clusterRadius={30} clusterMaxZoom={8}>
+                    <Source id="datacenters" type="geojson" data={dataCentersGeoJSON} cluster={true} clusterRadius={30} clusterMaxZoom={8}>
                         {/* Cluster circles */}
                         <Layer
                             id="datacenters-clusters"
@@ -1477,7 +1479,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Power Plant positions */}
                 {powerPlantsGeoJSON && (
-                    <Source id="power-plants" type="geojson" data={powerPlantsGeoJSON as any} cluster={true} clusterRadius={30} clusterMaxZoom={8}>
+                    <Source id="power-plants" type="geojson" data={powerPlantsGeoJSON} cluster={true} clusterRadius={30} clusterMaxZoom={8}>
                         {/* Cluster circles */}
                         <Layer
                             id="power-plants-clusters"
@@ -1532,7 +1534,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Military Base positions */}
                 {militaryBasesGeoJSON && (
-                    <Source id="military-bases" type="geojson" data={militaryBasesGeoJSON as any}>
+                    <Source id="military-bases" type="geojson" data={militaryBasesGeoJSON}>
                         <Layer
                             id="military-bases-layer"
                             type="circle"
@@ -1566,7 +1568,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Satellite positions — mission-type icons */}
                 {/* satellites: data pushed imperatively */}
-                    <Source id="satellites" type="geojson" data={EMPTY_FC as any}>
+                    <Source id="satellites" type="geojson" data={EMPTY_FC}>
                         <Layer
                             id="satellites-layer"
                             type="symbol"
@@ -1586,7 +1588,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Satellite click popup */}
                 {selectedEntity?.type === 'satellite' && (() => {
-                    const sat = data?.satellites?.find((s: any) => s.id === selectedEntity.id);
+                    const sat = data?.satellites?.find((s) => s.id === selectedEntity.id);
                     if (!sat) return null;
                     const missionLabels: Record<string, string> = {
                         military_recon: '🔴 MILITARY RECON', military_sar: '🔴 MILITARY SAR',
@@ -1639,7 +1641,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* UAV click popup — real ADS-B detected drones */}
                 {selectedEntity?.type === 'uav' && (() => {
-                    const uav = data?.uavs?.find((u: any) => u.id === selectedEntity.id);
+                    const uav = data?.uavs?.find((u: UAV & { id?: string | number }) => u.id === selectedEntity.id);
                     if (!uav) return null;
                     return (
                         <Popup
@@ -1700,11 +1702,11 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* KiwiSDR Receivers Popup */}
                 {selectedEntity?.type === 'kiwisdr' && (() => {
-                    const receiver = data?.kiwisdr?.find((k: any) => k.name === selectedEntity.name || String(k.id) === String(selectedEntity.id));
+                    const receiver = data?.kiwisdr?.find((k: KiwiSDR & { id?: string | number }) => k.name === selectedEntity.name || String(k.id) === String(selectedEntity.id));
                     // use extra if available from the click event, otherwise fallback
-                    const props = selectedEntity.extra || receiver || {} as any;
+                    const props: Partial<KiwiSDR> & { lng?: number } = selectedEntity.extra || receiver || {};
                     const lat = props.lat ?? selectedEntity.extra?.lat ?? selectedEntity.extra?.geometry?.coordinates?.[1];
-                    const lng = props.lon ?? (props as any).lng ?? selectedEntity.extra?.lon ?? selectedEntity.extra?.geometry?.coordinates?.[0];
+                    const lng = props.lon ?? props.lng ?? selectedEntity.extra?.lon ?? selectedEntity.extra?.geometry?.coordinates?.[0];
                     if (lat == null || lng == null) return null;
                     return (
                         <Popup
@@ -1753,7 +1755,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                                             if (setTrackedSdr) {
                                                 setTrackedSdr({
                                                     lat, lon: lng,
-                                                    name: props.name,
+                                                    name: props.name ?? '',
                                                     url: props.url,
                                                     users: props.users,
                                                     users_max: props.users_max,
@@ -1788,7 +1790,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Ship / carrier click popup */}
                 {selectedEntity?.type === 'ship' && (() => {
-                    const ship = data?.ships?.find((s: any, i: number) => {
+                    const ship = data?.ships?.find((s, i) => {
                         return (s.mmsi || s.name || `ship-${i}`) === selectedEntity.id ||
                                (s.mmsi || s.name || `carrier-${i}`) === selectedEntity.id;
                     });
@@ -1894,10 +1896,10 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Data Center click popup */}
                 {selectedEntity?.type === 'datacenter' && (() => {
-                    const dc = data?.datacenters?.find((_: any, i: number) => `dc-${i}` === selectedEntity.id);
+                    const dc = data?.datacenters?.find((_, i) => `dc-${i}` === selectedEntity.id);
                     if (!dc) return null;
                     // Check if any internet outage is in the same country
-                    const outagesInCountry = (data?.internet_outages || []).filter((o: any) =>
+                    const outagesInCountry = (data?.internet_outages || []).filter((o) =>
                         o.country_name && dc.country && o.country_name.toLowerCase() === dc.country.toLowerCase()
                     );
                     return (
@@ -1936,7 +1938,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                                 )}
                                 {outagesInCountry.length > 0 && (
                                     <div className="mt-1.5 px-2 py-1 bg-red-500/15 border border-red-400/40 rounded text-[10px] text-[#ff6b6b]">
-                                        OUTAGE IN REGION — {outagesInCountry.map((o: any) => `${o.region_name} (${o.severity}%)`).join(', ')}
+                                        OUTAGE IN REGION — {outagesInCountry.map((o) => `${o.region_name} (${o.severity}%)`).join(', ')}
                                     </div>
                                 )}
                                 <div className="mt-1.5 text-[9px] text-violet-600 tracking-wider">
@@ -1949,7 +1951,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {/* Power Plant click popup */}
                 {selectedEntity?.type === 'power_plant' && (() => {
-                    const pp = data?.power_plants?.find((_: any, i: number) => `pp-${i}` === selectedEntity.id);
+                    const pp = data?.power_plants?.find((_, i) => `pp-${i}` === selectedEntity.id);
                     if (!pp) return null;
                     return (
                         <Popup
@@ -1994,7 +1996,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 })()}
 
                 {selectedEntity?.type === 'military_base' && (() => {
-                    const base = data?.military_bases?.find((_: any, i: number) => `milbase-${i}` === selectedEntity.id);
+                    const base = data?.military_bases?.find((_, i) => `milbase-${i}` === selectedEntity.id);
                     if (!base) return null;
                     const branchLabel: Record<string, string> = {
                         air_force: 'AIR FORCE', navy: 'NAVY', marines: 'MARINES', army: 'ARMY',
@@ -2038,7 +2040,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {(() => {
                     if (selectedEntity?.type !== 'gdelt' || !data?.gdelt) return null;
-                    const item = data.gdelt.find((g: any) => (g.properties?.name || String(g.geometry?.coordinates)) === selectedEntity.id);
+                    const item = data.gdelt.find((g) => (g.properties?.name || String(g.geometry?.coordinates)) === selectedEntity.id);
                     if (!item?.geometry?.coordinates) return null;
                     return (
                         <Popup
@@ -2102,8 +2104,8 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 })()}
 
                 {
-                    selectedEntity?.type === 'liveuamap' && data?.liveuamap?.find((l: any) => String(l.id) === String(selectedEntity.id)) && (() => {
-                        const item = data.liveuamap.find((l: any) => String(l.id) === String(selectedEntity.id));
+                    selectedEntity?.type === 'liveuamap' && data?.liveuamap?.find((l) => String(l.id) === String(selectedEntity.id)) && (() => {
+                        const item = data.liveuamap.find((l) => String(l.id) === String(selectedEntity.id));
                         if (!item) return null;
                         return (
                             <Popup
@@ -2146,7 +2148,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
 
                 {(() => {
                     if (selectedEntity?.type !== 'news' || !data?.news) return null;
-                    const item = data.news.find((n: any) => {
+                    const item = data.news.find((n) => {
                         const key = n.alertKey || `${n.title}|${n.coords?.[0]},${n.coords?.[1]}`;
                         return key === selectedEntity.id;
                     });
@@ -2259,7 +2261,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                                 padding: '60px 20px 80px 20px',
                             }}
                             onClick={(e) => { if (e.target === e.currentTarget) onEntityClick(null); }}
-                            onKeyDown={(e: any) => { if (e.key === 'Escape') onEntityClick(null); }}
+                            onKeyDown={(e) => { if (e.key === 'Escape') onEntityClick(null); }}
                             tabIndex={-1}
                             ref={(el) => el?.focus()}
                         >
@@ -2451,10 +2453,10 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                             properties: {},
                             geometry: {
                                 type: 'LineString',
-                                coordinates: measurePoints.map((p: any) => [p.lng, p.lat])
+                                coordinates: measurePoints.map((p) => [p.lng, p.lat])
                             }
                         }]
-                    } as any}>
+                    } as GeoJSON.FeatureCollection}>
                         <Layer
                             id="measure-lines-layer"
                             type="line"
@@ -2469,7 +2471,7 @@ const MaplibreViewer = ({ data, activeLayers, onEntityClick, flyToLocation, sele
                 )}
 
                 {/* MEASUREMENT WAYPOINTS */}
-                {measurePoints && measurePoints.map((pt: any, idx: number) => (
+                {measurePoints && measurePoints.map((pt, idx) => (
                     <Marker key={`measure-${idx}`} longitude={pt.lng} latitude={pt.lat} anchor="center">
                         <div className="flex flex-col items-center pointer-events-none">
                             <div className="w-6 h-6 rounded-full border-2 border-cyan-400 animate-ping absolute opacity-20" />

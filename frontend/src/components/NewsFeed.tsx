@@ -6,7 +6,7 @@ import { AlertTriangle, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 import React, { useEffect, useRef, useCallback } from 'react';
 import Hls from 'hls.js';
 import WikiImage from '@/components/WikiImage';
-import type { DashboardData, SelectedEntity, RegionDossier } from "@/types/dashboard";
+import type { DashboardData, SelectedEntity, RegionDossier, FlightBase } from "@/types/dashboard";
 
 // HLS video player — uses hls.js on Chrome/Firefox, native on Safari
 function HlsVideo({ url, className }: { url: string; className?: string }) {
@@ -178,7 +178,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
     const selectedFlightModel = (() => {
         if (!selectedEntity) return undefined;
         const { type, id } = selectedEntity;
-        let flight: any = null;
+        let flight: FlightBase | undefined;
         if (type === 'flight') flight = data?.commercial_flights?.[id as number];
         else if (type === 'private_flight') flight = data?.private_flights?.[id as number];
         else if (type === 'private_jet') flight = data?.private_jets?.[id as number];
@@ -221,12 +221,12 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
                         <div className="flex justify-between"><span className="text-[var(--text-muted)]">POPULATION</span><span className="text-[var(--text-primary)] font-bold">{d.country?.population?.toLocaleString()}</span></div>
                         <div className="flex justify-between"><span className="text-[var(--text-muted)]">CAPITAL</span><span className="text-[var(--text-primary)] font-bold">{d.country?.capital}</span></div>
                         <div className="flex justify-between"><span className="text-[var(--text-muted)]">LANGUAGES</span><span className="text-[var(--text-primary)] text-right max-w-[180px]">{d.country?.languages?.join(', ')}</span></div>
-                        {d.country?.currencies?.length > 0 && (
-                            <div className="flex justify-between"><span className="text-[var(--text-muted)]">CURRENCY</span><span className="text-[var(--text-primary)] text-right max-w-[180px]">{d.country.currencies.join(', ')}</span></div>
+                        {(d.country?.currencies?.length ?? 0) > 0 && (
+                            <div className="flex justify-between"><span className="text-[var(--text-muted)]">CURRENCY</span><span className="text-[var(--text-primary)] text-right max-w-[180px]">{d.country?.currencies?.join(', ')}</span></div>
                         )}
                         <div className="flex justify-between"><span className="text-[var(--text-muted)]">REGION</span><span className="text-[var(--text-primary)]">{d.country?.subregion || d.country?.region}</span></div>
-                        {d.country?.area_km2 > 0 && (
-                            <div className="flex justify-between"><span className="text-[var(--text-muted)]">AREA</span><span className="text-[var(--text-primary)]">{d.country.area_km2.toLocaleString()} km²</span></div>
+                        {(d.country?.area_km2 ?? 0) > 0 && (
+                            <div className="flex justify-between"><span className="text-[var(--text-muted)]">AREA</span><span className="text-[var(--text-primary)]">{d.country?.area_km2?.toLocaleString()} km²</span></div>
                         )}
 
                         {/* LOCAL */}
@@ -257,7 +257,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
     }
 
     if (selectedEntity?.type === 'tracked_flight') {
-        const flight = data?.tracked_flights?.find((f: any) => f.icao24 === selectedEntity.id);
+        const flight = data?.tracked_flights?.find((f) => f.icao24 === selectedEntity.id);
         if (flight) {
             const callsign = flight.callsign || "UNKNOWN";
             const alertColorMap: Record<string, string> = {
@@ -420,7 +420,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
             : selectedEntity.type === 'private_flight' ? data?.private_flights
                 : selectedEntity.type === 'private_jet' ? data?.private_jets
                     : data?.military_flights;
-        const flight = flightsList?.find((f: any) => f.icao24 === selectedEntity.id);
+        const flight = flightsList?.find((f) => f.icao24 === selectedEntity.id);
 
         if (flight) {
             const callsign = flight.callsign || "UNKNOWN";
@@ -544,7 +544,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
     }
 
     if (selectedEntity?.type === 'ship') {
-        const ship = data?.ships?.find((s: any) => s.mmsi === selectedEntity.id);
+        const ship = data?.ships?.find((s) => s.mmsi === selectedEntity.id);
         if (ship) {
             const vesselTypeLabels: Record<string, string> = {
                 'tanker': 'TANKER',
@@ -653,7 +653,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
     }
 
     if (selectedEntity?.type === 'gdelt') {
-        const gdeltItem = data?.gdelt?.find((g: any) => (g.properties?.name || String(g.geometry?.coordinates)) === selectedEntity.id);
+        const gdeltItem = data?.gdelt?.find((g) => (g.properties?.name || String(g.geometry?.coordinates)) === selectedEntity.id);
         if (gdeltItem && gdeltItem.properties) {
             const props = gdeltItem.properties;
             return (
@@ -717,7 +717,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
     }
 
     if (selectedEntity?.type === 'liveuamap') {
-        const item = data?.liveuamap?.find((l: any) => String(l.id) === String(selectedEntity.id));
+        const item = data?.liveuamap?.find((l) => String(l.id) === String(selectedEntity.id));
         if (item) {
             return (
                 <motion.div
@@ -808,7 +808,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
     }
 
     if (selectedEntity?.type === 'airport') {
-        const apt = data?.airports?.find((a: any) => String(a.id) === String(selectedEntity.id));
+        const apt = data?.airports?.find((a) => String(a.id) === String(selectedEntity.id));
         if (apt) {
             return (
                 <motion.div
@@ -979,7 +979,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
                         exit={{ opacity: 0 }}
                         className="flex-1 overflow-y-auto p-3 flex flex-col gap-2 styled-scrollbar"
                     >
-                        {news.map((item: any, idx: number) => {
+                        {news.map((item, idx) => {
                             let bgClass, titleClass, badgeClass;
                             if (item.risk_score >= 9) {
                                 bgClass = "bg-red-950/20 border-red-500/30";
@@ -1033,9 +1033,9 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
                                             LVL: {item.risk_score}/10
                                         </span>
                                         <div className="flex items-center gap-2">
-                                            {item.cluster_count > 1 && (
+                                            {(item.cluster_count ?? 1) > 1 && (
                                                 <button onClick={() => toggleExpand(idx)} className="text-[8px] font-bold text-cyan-500 bg-[var(--bg-secondary)]/50 hover:text-[var(--text-primary)] hover:bg-[var(--hover-accent)] border border-cyan-500/30 px-1.5 py-0.5 rounded-sm transition-colors cursor-pointer">
-                                                    {isExpanded ? '[- COLLAPSE]' : `[+${item.cluster_count - 1} SOURCES]`}
+                                                    {isExpanded ? '[- COLLAPSE]' : `[+${(item.cluster_count ?? 1) - 1} SOURCES]`}
                                                 </button>
                                             )}
                                             {item.coords && (
@@ -1054,7 +1054,7 @@ function NewsFeedInner({ data, selectedEntity, regionDossier, regionDossierLoadi
                                                 exit={{ height: 0, opacity: 0 }}
                                                 className="mt-2 pt-2 border-t border-cyan-500/20 flex flex-col gap-2 overflow-hidden"
                                             >
-                                                {item.articles.slice(1).map((subItem: any, subIdx: number) => (
+                                                {item.articles.slice(1).map((subItem, subIdx) => (
                                                     <div key={subIdx} className="flex flex-col gap-0.5 pl-2 border-l border-cyan-500/20">
                                                         <div className="flex items-center justify-between text-[7.5px] text-[var(--text-muted)] uppercase font-bold">
                                                             <span>&gt;_ {subItem.source}</span>

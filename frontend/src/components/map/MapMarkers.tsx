@@ -1,6 +1,9 @@
 import React from "react";
 import { Marker } from "react-map-gl/maplibre";
 import type { ViewState } from "react-map-gl/maplibre";
+import type { ClusterItem } from "@/components/map/hooks/useClusterLabels";
+import type { Earthquake, SelectedEntity, Ship, TrackedFlight, UAV } from "@/types/dashboard";
+import type { SpreadAlertItem } from "@/utils/alertSpread";
 
 // Shared monospace label style base
 const LABEL_BASE: React.CSSProperties = {
@@ -13,10 +16,10 @@ const LABEL_BASE: React.CSSProperties = {
 const LABEL_SHADOW_EXTRA = '0 0 3px #000, 0 0 3px #000, 1px 1px 2px #000';
 
 // -- Cluster count label (ships / earthquakes) --
-export function ClusterCountLabels({ clusters, prefix }: { clusters: any[]; prefix: string }) {
+export function ClusterCountLabels({ clusters, prefix }: { clusters: ClusterItem[]; prefix: string }) {
     return (
         <>
-            {clusters.map((c: any) => (
+            {clusters.map((c) => (
                 <Marker key={`${prefix}-${c.id}`} longitude={c.lng} latitude={c.lat} anchor="center" style={{ zIndex: 1 }}>
                     <div style={{ ...LABEL_BASE, color: '#fff', fontSize: '11px', textAlign: 'center' }}>
                         {c.count}
@@ -35,16 +38,16 @@ const TRACKED_LABEL_COLOR_MAP: Record<string, string> = {
 };
 
 interface TrackedFlightLabelsProps {
-    flights: any[];
+    flights: TrackedFlight[];
     viewState: ViewState;
     inView: (lat: number, lng: number) => boolean;
-    interpFlight: (f: any) => [number, number];
+    interpFlight: (f: TrackedFlight) => [number, number];
 }
 
 export function TrackedFlightLabels({ flights, viewState, inView, interpFlight }: TrackedFlightLabelsProps) {
     return (
         <>
-            {flights.map((f: any, i: number) => {
+            {flights.map((f, i) => {
                 if (f.lat == null || f.lng == null) return null;
                 if (!inView(f.lat, f.lng)) return null;
 
@@ -75,15 +78,15 @@ export function TrackedFlightLabels({ flights, viewState, inView, interpFlight }
 
 // -- Carrier labels --
 interface CarrierLabelsProps {
-    ships: any[];
+    ships: Ship[];
     inView: (lat: number, lng: number) => boolean;
-    interpShip: (s: any) => [number, number];
+    interpShip: (s: Ship) => [number, number];
 }
 
 export function CarrierLabels({ ships, inView, interpShip }: CarrierLabelsProps) {
     return (
         <>
-            {ships.map((s: any, i: number) => {
+            {ships.map((s, i) => {
                 if (s.type !== 'carrier' || s.lat == null || s.lng == null) return null;
                 if (!inView(s.lat, s.lng)) return null;
                 const [iLng, iLat] = interpShip(s);
@@ -108,15 +111,15 @@ export function CarrierLabels({ ships, inView, interpShip }: CarrierLabelsProps)
 
 // -- Tracked yacht labels --
 interface TrackedYachtLabelsProps {
-    ships: any[];
+    ships: Ship[];
     inView: (lat: number, lng: number) => boolean;
-    interpShip: (s: any) => [number, number];
+    interpShip: (s: Ship) => [number, number];
 }
 
 export function TrackedYachtLabels({ ships, inView, interpShip }: TrackedYachtLabelsProps) {
     return (
         <>
-            {ships.map((s: any, i: number) => {
+            {ships.map((s, i) => {
                 if (!s.yacht_alert || s.lat == null || s.lng == null) return null;
                 if (!inView(s.lat, s.lng)) return null;
                 const [iLng, iLat] = interpShip(s);
@@ -134,14 +137,14 @@ export function TrackedYachtLabels({ ships, inView, interpShip }: TrackedYachtLa
 
 // -- UAV labels --
 interface UavLabelsProps {
-    uavs: any[];
+    uavs: UAV[];
     inView: (lat: number, lng: number) => boolean;
 }
 
 export function UavLabels({ uavs, inView }: UavLabelsProps) {
     return (
         <>
-            {uavs.map((uav: any, i: number) => {
+            {uavs.map((uav, i) => {
                 if (uav.lat == null || uav.lng == null) return null;
                 if (!inView(uav.lat, uav.lng)) return null;
                 const name = uav.aircraft_model ? `[UAV: ${uav.aircraft_model}]` : `[UAV: ${uav.callsign}]`;
@@ -159,14 +162,14 @@ export function UavLabels({ uavs, inView }: UavLabelsProps) {
 
 // -- Earthquake labels --
 interface EarthquakeLabelsProps {
-    earthquakes: any[];
+    earthquakes: Earthquake[];
     inView: (lat: number, lng: number) => boolean;
 }
 
 export function EarthquakeLabels({ earthquakes, inView }: EarthquakeLabelsProps) {
     return (
         <>
-            {earthquakes.map((eq: any, i: number) => {
+            {earthquakes.map((eq, i) => {
                 if (eq.lat == null || eq.lng == null) return null;
                 if (!inView(eq.lat, eq.lng)) return null;
                 return (
@@ -191,9 +194,9 @@ function getRiskColor(score: number): string {
 }
 
 interface ThreatMarkerProps {
-    spreadAlerts: any[];
+    spreadAlerts: SpreadAlertItem[];
     viewState: ViewState;
-    selectedEntity: any;
+    selectedEntity: SelectedEntity | null;
     onEntityClick?: (entity: { id: string | number; type: string } | null) => void;
     onDismiss?: (alertKey: string) => void;
 }
@@ -201,7 +204,8 @@ interface ThreatMarkerProps {
 export function ThreatMarkers({ spreadAlerts, viewState, selectedEntity, onEntityClick, onDismiss }: ThreatMarkerProps) {
     return (
         <>
-            {spreadAlerts.map((n: any) => {
+            {spreadAlerts.map((n) => {
+                if (!n.coords) return null;
                 const count = n.cluster_count || 1;
                 const score = n.risk_score || 0;
                 const riskColor = getRiskColor(score);

@@ -23,7 +23,7 @@ export interface FlightBase {
   dest_loc?: [number, number] | null;
   origin_name?: string;
   dest_name?: string;
-  trail?: Array<{ lat: number; lng: number; alt?: number; ts?: number }>;
+  trail?: Array<[lat: number, lng: number, alt: number, ts: number] | { lat: number; lng: number; alt?: number; ts?: number }>;
   holding?: boolean;
 }
 
@@ -56,7 +56,7 @@ export interface TrackedFlight extends FlightBase {
   alert_color?: string;
   alert_wiki?: string;
   alert_type?: string;
-  alert_tags?: string[];
+  alert_tags?: string;
   alert_link?: string;
   tracked_name?: string;
   operator?: string;
@@ -253,6 +253,15 @@ export interface MilitaryBase {
 
 // ─── NEWS / GLOBAL INCIDENTS ────────────────────────────────────────────────
 
+export interface NewsSourceArticle {
+  title: string;
+  link: string;
+  published: string;
+  source: string;
+  risk_score: number;
+  coords: [number, number] | null;
+}
+
 export interface NewsArticle {
   id: number | string;
   title: string;
@@ -266,6 +275,10 @@ export interface NewsArticle {
   region?: string;
   coords?: [number, number];
   machine_assessment?: string;
+  published?: string;
+  cluster_count?: number;
+  articles?: NewsSourceArticle[];
+  alertKey?: string;
 }
 
 // ─── UKRAINE FRONTLINE ──────────────────────────────────────────────────────
@@ -382,14 +395,51 @@ export interface FlightRoute {
 
 // ─── REGION DOSSIER ─────────────────────────────────────────────────────────
 
+export interface RegionDossierCountry {
+  name?: string;
+  official_name?: string;
+  leader?: string;
+  government_type?: string;
+  population?: number;
+  capital?: string;
+  languages?: string[];
+  currencies?: string[];
+  region?: string;
+  subregion?: string;
+  area_km2?: number;
+  flag_emoji?: string;
+}
+
+export interface RegionDossierLocal {
+  name?: string;
+  state?: string;
+  description?: string;
+  summary?: string;
+  thumbnail?: string;
+}
+
+export interface Sentinel2Scene {
+  found: boolean;
+  message?: string;
+  error?: string;
+  datetime?: string | null;
+  cloud_cover?: number | null;
+  thumbnail_url?: string | null;
+  fullres_url?: string | null;
+  platform?: string;
+}
+
 export interface RegionDossier {
   lat: number;
   lng: number;
   admin_regions?: string[];
   populated_places?: string[];
-  // Dynamic properties from backend (sentinel2, weather, etc.)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  [key: string]: any;
+  country?: RegionDossierCountry | null;
+  local?: RegionDossierLocal | null;
+  sentinel2?: Sentinel2Scene | null;
+  error?: string;
+  // Other dynamic properties from backend
+  [key: string]: unknown;
 }
 
 // ─── FRESHNESS METADATA ─────────────────────────────────────────────────────
