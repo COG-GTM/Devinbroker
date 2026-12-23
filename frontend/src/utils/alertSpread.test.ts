@@ -1,12 +1,32 @@
 import { describe, it, expect } from 'vitest';
 import { spreadAlertItems } from '@/utils/alertSpread';
+import type { NewsArticle } from '@/types/dashboard';
 
 describe('spreadAlertItems', () => {
-  const makeAlert = (title: string, lat: number, lng: number, cluster_count = 1) => ({
+  const makeAlert = (title: string, lat: number, lng: number, cluster_count = 1): NewsArticle => ({
+    id: title,
     title,
+    summary: '',
+    source: 'test',
+    link: '',
+    pub_date: '',
+    risk_score: 3,
+    lat,
+    lng,
     coords: [lat, lng],
     cluster_count,
-    alert_level: 3,
+  });
+
+  const makeNoCoordsAlert = (title: string): NewsArticle => ({
+    id: title,
+    title,
+    summary: '',
+    source: 'test',
+    link: '',
+    pub_date: '',
+    risk_score: 1,
+    lat: 0,
+    lng: 0,
   });
 
   it('returns empty array for empty input', () => {
@@ -19,7 +39,7 @@ describe('spreadAlertItems', () => {
 
   it('filters out items without coords', () => {
     const items = [
-      { title: 'No coords', alert_level: 1 },
+      makeNoCoordsAlert('No coords'),
       makeAlert('Has coords', 40, -74),
     ];
     const result = spreadAlertItems(items, 4, new Set());
@@ -40,7 +60,7 @@ describe('spreadAlertItems', () => {
 
   it('preserves originalIdx for popup selection', () => {
     const items = [
-      { title: 'Skip me', alert_level: 1 }, // no coords
+      makeNoCoordsAlert('Skip me'), // no coords
       makeAlert('Alert A', 10, 20),
       makeAlert('Alert B', 30, 40),
     ];
