@@ -76,13 +76,11 @@ cd "$SCRIPT_DIR"
 echo ""
 echo "[*] Setting up frontend..."
 cd "$SCRIPT_DIR/frontend"
-if [ ! -d "node_modules" ]; then
-    echo "[*] Installing frontend dependencies..."
-    npm install
-    if [ $? -ne 0 ]; then
-        echo "[!] ERROR: npm install failed. See errors above."
-        exit 1
-    fi
+echo "[*] Installing frontend dependencies..."
+npm install --include=dev
+if [ $? -ne 0 ]; then
+    echo "[!] ERROR: npm install failed. See errors above."
+    exit 1
 fi
 echo "[*] Frontend dependencies OK."
 
