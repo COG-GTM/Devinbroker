@@ -79,14 +79,12 @@ cd ..
 echo.
 echo [*] Setting up frontend...
 cd frontend
-if not exist "node_modules\" (
-    echo [*] Installing frontend dependencies...
-    call npm install
-    if %errorlevel% neq 0 (
-        echo [!] ERROR: npm install failed. See errors above.
-        pause
-        exit /b 1
-    )
+echo [*] Installing frontend dependencies...
+call npm install
+if %errorlevel% neq 0 (
+    echo [!] ERROR: npm install failed. See errors above.
+    pause
+    exit /b 1
 )
 echo [*] Frontend dependencies OK.
 
