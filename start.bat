@@ -80,7 +80,7 @@ echo.
 echo [*] Setting up frontend...
 cd frontend
 echo [*] Installing frontend dependencies...
-call npm install
+call npm install --include=dev
 if %errorlevel% neq 0 (
     echo [!] ERROR: npm install failed. See errors above.
     pause
