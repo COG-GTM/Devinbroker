@@ -77,7 +77,7 @@ echo ""
 echo "[*] Setting up frontend..."
 cd "$SCRIPT_DIR/frontend"
 echo "[*] Installing frontend dependencies..."
-npm install
+npm install --include=dev
 if [ $? -ne 0 ]; then
     echo "[!] ERROR: npm install failed. See errors above."
     exit 1
